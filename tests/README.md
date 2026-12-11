@@ -28,8 +28,8 @@ its measurements.
   (Docker) the first connection. When its updates need a reboot, the deploy reboots and
   waits for the server to come back; on DreamCompute, the server then runs its newest kernel.
 - **Server:** WireGuard, both dnscrypt-proxy resolvers, netfilter-persistent, rsyslog and cron
-  are running with no failed units. The firewall uses the nftables backend, drops by default
-  and accepts DNS to both resolvers only from `wg0`. The ad-blocking list is loaded and updated
+  are running with no failed units, and fwupd is masked. The firewall uses the nftables
+  backend, drops by default and accepts DNS to both resolvers only from `wg0`. The ad-blocking list is loaded and updated
   daily. Reverse-path filtering is strict, automatic reboots are set for 21:00
   UTC, dnscrypt-proxy logs no queries, and on DreamCompute AppArmor enforces
   dnscrypt-proxy and X11 forwarding is off.

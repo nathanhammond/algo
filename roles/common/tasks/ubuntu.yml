@@ -1,6 +1,18 @@
 ---
 - name: Gather facts
   setup:
+
+# fwupd updates hardware firmware, which a cloud server has none of. Its hourly
+# metadata refresh takes about 160 MB: on a 512 MB server it ran out of memory
+# while apt was installing, when the kernel could as well have killed dpkg
+# halfway through writing an initrd. Masked before the updates install; the mask
+# also stops D-Bus starting it, and survives fwupd being installed later. The
+# systemd module refuses units that are not installed, as on minimal images.
+- name: Disable fwupd
+  command: systemctl mask --now fwupd.service fwupd-refresh.timer  # noqa: command-instead-of-module
+  register: _fwupd_mask
+  changed_when: "'Created symlink' in _fwupd_mask.stdout + _fwupd_mask.stderr"
+
 - name: Install updates
   block:
     - name: Install software updates

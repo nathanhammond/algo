@@ -196,6 +196,7 @@ for u in wg-quick@wg0 dnscrypt-proxy.socket dnscrypt-proxy dnscrypt-proxy-adbloc
   echo "active $u $(systemctl is-active "$u")"
 done
 echo "failed_units $(systemctl --failed --no-legend | wc -l)"
+echo "fwupd $(systemctl is-enabled fwupd.service fwupd-refresh.timer 2>/dev/null | tr '\n' ' ')"
 echo "failed_names $(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
 echo "peers $(wg show wg0 peers | wc -l)"
 echo "backend $(iptables -V)"
@@ -240,6 +241,7 @@ REMOTE
   done
   check "no failed systemd units" state_is failed_units 0
   state_is failed_units 0 || echo "    failed: $(state failed_names)"
+  check "fwupd is masked" state_is fwupd "masked masked"
   check "WireGuard has $users peers" state_is peers "$users"
   check "iptables uses the nftables backend" has_line nf_tables state backend
   check "no rules in the legacy iptables tables" state_is legacy_rules 0
