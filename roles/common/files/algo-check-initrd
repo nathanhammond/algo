@@ -9,12 +9,13 @@
 # incomplete.
 set -u
 
-# Ubuntu 24.04 builds initrds with initramfs-tools (lsinitramfs), 26.04 with dracut
-# (3cpio). 3cpio 0.14 never exits on a truncated image, so a timeout ends it; a whole
-# one lists in well under a second.
+# Ubuntu 24.04 builds initrds with initramfs-tools, 26.04 with dracut. lsinitramfs
+# (initramfs-tools, which 26.04's cloud images also have) reads either; without it,
+# 3cpio does. 3cpio 0.14, which 26.04's lsinitramfs also runs, never exits on a
+# truncated image, so a timeout ends it; a whole one lists in a few seconds.
 check() {
   if command -v lsinitramfs >/dev/null; then
-    lsinitramfs "$1"
+    timeout 60 lsinitramfs "$1"
   else
     timeout 60 3cpio --list "$1"
   fi >/dev/null 2>&1
