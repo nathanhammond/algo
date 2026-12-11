@@ -22,7 +22,8 @@ main.yml            # preflight checks -> input.yml -> cloud.yml -> server.yml
 input.yml           # prompts, skipped when variables are set in config.cfg or with -e
 cloud.yml           # provisioning on localhost: cloud-pre (SSH key), cloud-openstack or local, cloud-post
 server.yml          # configures the vpn-host: common, dns, wireguard, privacy
-destroy.yml         # deletes endpoint_hostname's A record if it points here, then the server and security group
+destroy.yml         # deletes endpoint_hostname's A record if it points here, then the server and security group;
+                    # moves configs/<ip> to configs/<name>-deleted-<date>
 flush-dns.yml       # ./algo flush-dns: restarts the resolvers on a server to empty their caches
 config.cfg          # everything users edit
 roles/

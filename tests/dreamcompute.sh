@@ -67,7 +67,15 @@ cleanup() {
     log "Destroying $NAME"
     (cd "$REPO" && ./algo destroy "${DESTROY_ARGS[@]}") </dev/null >"$WORK/$TAG-destroy.log" 2>&1
     if server_exists "$NAME"; then echo "FAIL destroy: $NAME still exists"; else echo "PASS $NAME destroyed"; fi
-    [ -n "${IP:-}" ] && rm -rf "${REPO:?}/configs/$IP"
+    if [ -n "${IP:-}" ]; then
+      moved=$(compgen -G "$REPO/configs/$NAME-deleted-*/known_hosts")
+      if [ ! -e "$REPO/configs/$IP" ] && [ -n "$moved" ]; then
+        moved=${moved%/known_hosts}; echo "PASS configs/$IP moved to ${moved#"$REPO/"}"
+      else
+        echo "FAIL destroy: configs/$IP was not moved to configs/$NAME-deleted-<date>"
+      fi
+      rm -rf "${REPO:?}/configs/$IP" "${REPO:?}/configs/$NAME"-deleted-*
+    fi
   fi
   unlock
 }

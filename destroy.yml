@@ -27,7 +27,7 @@
               Deleting the server '{{ algo_server_name }}' and its security group{{
               ', and the A record for ' + endpoint_hostname + ' if it points at the server'
               if endpoint_hostname | default('') | length > 0 else '' }}.
-              Local configs are kept.
+              Its configs are kept, moved to configs/{{ algo_server_name }}-deleted-<date>.
 
         - name: Confirm destruction
           pause:

@@ -1,24 +1,28 @@
 ---
+- name: Look up the server
+  openstack.cloud.server_info:
+    name: "{{ algo_server_name }}"
+  register: _destroy_server
+
+- name: Remember the server's address
+  set_fact:
+    _destroy_ip: >-
+      {{ _destroy_server.servers[0].addresses | dict2items | map(attribute='value') | flatten
+         | selectattr('version', '==', 4) | map(attribute='addr') | first }}
+  when: _destroy_server.servers | length == 1
+
 # Remove endpoint_hostname's A record first, while the server's address is still
 # known. The record is only deleted if it points at this server. A Cloudflare
 # failure stops the destroy before anything is deleted, and destroy.yml refuses
 # to run without a token when endpoint_hostname is set.
-- name: Remove the endpoint hostname's A record
-  when: endpoint_hostname | default('') | length > 0
-  block:
-    - name: Look up the server's address
-      openstack.cloud.server_info:
-        name: "{{ algo_server_name }}"
-      register: _destroy_server
-
-    - name: Delete the A record if it points at the server
-      include_tasks: "{{ playbook_dir }}/playbooks/cloudflare-dns.yml"
-      vars:
-        dns_target_ip: >-
-          {{ _destroy_server.servers[0].addresses | dict2items | map(attribute='value') | flatten
-             | selectattr('version', '==', 4) | map(attribute='addr') | first }}
-        dns_remove: true
-      when: _destroy_server.servers | length == 1
+- name: Delete the endpoint hostname's A record if it points at the server
+  include_tasks: "{{ playbook_dir }}/playbooks/cloudflare-dns.yml"
+  vars:
+    dns_target_ip: "{{ _destroy_ip }}"
+    dns_remove: true
+  when:
+    - endpoint_hostname | default('') | length > 0
+    - _destroy_ip is defined
 
 - name: Destroy OpenStack server
   openstack.cloud.server:
@@ -30,3 +34,30 @@
     state: absent
     name: "{{ algo_server_name }}-security_group"
   failed_when: false
+
+# Kept, but out of configs/<ip>: a new server given the same address would
+# otherwise be checked against this one's host key, and refused
+- name: Move the server's configs aside
+  when: _destroy_ip is defined
+  block:
+    - name: Look for the server's configs
+      stat:
+        path: "{{ playbook_dir }}/configs/{{ _destroy_ip }}"
+      register: _destroy_configs
+
+    - name: Look for configs moved aside today under the same name
+      stat:
+        path: "{{ playbook_dir }}/configs/{{ algo_server_name }}-deleted-{{ now(fmt='%Y-%m-%d') }}"
+      register: _destroy_moved_today
+
+    - name: Move them to configs/<server>-deleted-<date>
+      command:
+        argv:
+          - mv
+          - -n
+          - "{{ playbook_dir }}/configs/{{ _destroy_ip }}"
+          - >-
+            {{ playbook_dir }}/configs/{{ algo_server_name }}-deleted-{{
+            now(fmt='%Y-%m-%d-%H%M%S' if _destroy_moved_today.stat.exists else '%Y-%m-%d') }}
+      when: _destroy_configs.stat.isdir | default(false)
+      changed_when: true

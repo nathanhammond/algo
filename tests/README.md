@@ -59,7 +59,8 @@ tests/dreamcompute.sh
 
 Only servers named `algo-test-*` are created or destroyed. The server is destroyed at the end
 unless `--keep` is given. Destroying uses `config.cfg`'s `endpoint_hostname`, so if the test
-server holds that record it is removed with it, which needs the Cloudflare token.
+server holds that record it is removed with it, which needs the Cloudflare token. The test
+checks that the destroy moved `configs/<ip>` to `configs/<name>-deleted-<date>`, then deletes it.
 
 ## Performance
 

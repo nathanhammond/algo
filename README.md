@@ -138,7 +138,9 @@ and browsers keep caches of their own.
 ```
 
 This deletes the server named `server_name` and its security group after asking for confirmation.
-Local configs are kept. When `endpoint_hostname` is set, it first deletes the hostname's A record
+Its configs are kept, moved from `configs/<ip>` to `configs/<server_name>-deleted-<date>`, so a new
+server that gets the same address is not checked against the old one's host key. When
+`endpoint_hostname` is set, it first deletes the hostname's A record
 if that record points at the server, so the name never points at a server that no longer exists. A
 record pointing at another server is left alone. This needs `CLOUDFLARE_API_TOKEN`; without it,
 destroy stops before deleting anything.
