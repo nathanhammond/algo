@@ -158,7 +158,8 @@ This replaces the server's firewall rules, so only use it on a server dedicated 
 - **Privacy settings:** short log retention, VPN messages filtered from syslog, shell history
   cleared, and daily cleanup.
 - **unattended-upgrades** installs security updates automatically and, when one needs it,
-  reboots at 21:00 UTC (`unattended_reboot` in `config.cfg`).
+  reboots at 21:00 UTC (`unattended_reboot` in `config.cfg`). Before any reboot, each kernel's
+  initrd is checked and rebuilt if it was written incomplete, since the server cannot boot it.
 
 ## Tests and performance
 

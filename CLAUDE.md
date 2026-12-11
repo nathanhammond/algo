@@ -306,6 +306,11 @@ For comprehensive diagnostics, see [docs/troubleshooting.md](docs/troubleshootin
   role's `ForwardToSyslog=no` has no effect. rsyslog therefore still receives logs, which is
   why auth.log keeps SSH logins.
 - **Privacy role** needs `cron` on the server; keep it in the common role's package list.
+- **Initrds**: an incomplete one makes the next boot panic ("No working init found"). The common
+  role installs `algo-check-initrd`, which checks each `/boot/initrd.img-*` and rebuilds any that
+  fails; the deploy runs it before its reboot, and `algo-check-initrd.service` runs it at every
+  shutdown (unattended-upgrades' reboots included). Docker containers have no initrds, so only
+  `tests/dreamcompute.sh` exercises it.
 
 ## Time Wasters to Avoid
 

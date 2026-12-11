@@ -1,0 +1,41 @@
+#!/bin/sh
+# Checks that every initrd in /boot reads back whole, and rebuilds any that does not.
+#
+# A kernel update writes a new initrd. If it is cut short, the next boot cannot mount
+# the disk and stops with a kernel panic ("No working init found"), which only the
+# cloud's rescue mode can fix. The deploy runs this before it reboots, and
+# algo-check-initrd.service runs it at every shutdown, which covers unattended-upgrades'
+# reboots. Prints "rebuilt <file>" for each one it fixes; exits 1 if one is still
+# incomplete.
+set -u
+
+# Ubuntu 24.04 builds initrds with initramfs-tools (lsinitramfs), 26.04 with dracut
+# (3cpio). 3cpio 0.14 never exits on a truncated image, so a timeout ends it; a whole
+# one lists in well under a second.
+check() {
+  if command -v lsinitramfs >/dev/null; then
+    lsinitramfs "$1"
+  else
+    timeout 60 3cpio --list "$1"
+  fi >/dev/null 2>&1
+}
+
+status=0
+for initrd in /boot/initrd.img-*; do
+  # initrd.img and initrd.img.old are links to these, and do not match
+  if [ ! -f "$initrd" ] || [ -L "$initrd" ]; then
+    continue
+  fi
+  if check "$initrd"; then
+    continue
+  fi
+  version=${initrd#/boot/initrd.img-}
+  echo "$initrd is incomplete, rebuilding it"
+  if update-initramfs -u -k "$version" && check "$initrd"; then
+    echo "rebuilt $initrd"
+  else
+    echo "$initrd is still incomplete, so the server would not boot it. Look for the cause with: df -h /boot; free -m. Then run: sudo update-initramfs -u -k $version" >&2
+    status=1
+  fi
+done
+exit $status

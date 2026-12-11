@@ -1,0 +1,18 @@
+[Unit]
+Description=Check the initrd images at shutdown, so the next boot finds them whole
+# Units stop in the reverse of their start order: this one stops after
+# unattended-upgrades.service, which waits for a running upgrade to finish, and
+# before /boot and /var are unmounted (update-initramfs builds in /var/tmp).
+Before=unattended-upgrades.service
+RequiresMountsFor=/boot /var/tmp
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/algo-check-initrd
+# A rebuild takes a minute or two on a small server
+TimeoutStopSec=10min
+
+[Install]
+WantedBy=multi-user.target

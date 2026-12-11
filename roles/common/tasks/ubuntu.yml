@@ -18,6 +18,55 @@
         path: /var/run/reboot-required
       register: reboot_required
 
+    # A kernel update writes a new initrd to /boot. If it is cut short, the server
+    # cannot mount its disk after the next reboot and stops with a kernel panic,
+    # which only the cloud's rescue mode can fix. algo-check-initrd rebuilds an
+    # incomplete one; the service runs it at every shutdown, which covers
+    # unattended-upgrades' reboots.
+    - name: Install the initrd check
+      copy:
+        src: algo-check-initrd
+        dest: /usr/local/sbin/algo-check-initrd
+        mode: '0755'
+
+    - name: Install the initrd check's shutdown service
+      copy:
+        src: algo-check-initrd.service
+        dest: /etc/systemd/system/algo-check-initrd.service
+        mode: '0644'
+
+    - name: Initrd check runs at shutdown
+      systemd:
+        name: algo-check-initrd
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    # Before the deploy reboots, it also runs the check itself, so it can stop if a
+    # rebuild does not help. apt and unattended-upgrades hold this lock while they
+    # install, which may include writing an initrd.
+    - name: Wait for other package installs to finish
+      command: >-
+        python3 -c "import fcntl;
+        fcntl.lockf(open('/var/lib/dpkg/lock-frontend', 'a'), fcntl.LOCK_EX)"
+      changed_when: false
+      timeout: 1800
+      when: reboot_required.stat.exists
+
+    - name: Rebuild any initrd that is incomplete
+      command: /usr/local/sbin/algo-check-initrd
+      register: _initrd_check
+      changed_when: "'rebuilt ' in _initrd_check.stdout"
+      failed_when: false
+      when: reboot_required.stat.exists
+
+    - name: Stop if an initrd is still incomplete
+      assert:
+        that: _initrd_check.rc == 0
+        fail_msg: "{{ _initrd_check.stderr }}, then re-run Algo."
+        quiet: true
+      when: reboot_required.stat.exists
+
     - name: Reboot if updates need it
       shell: sleep 2 && shutdown -r now "Ansible updates triggered"
       async: 1

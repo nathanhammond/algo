@@ -192,7 +192,7 @@ service_active() { [ "$(awk -v u="$1" '$1 == "active" && $2 == u {print $3}' <<<
 server_checks() {
   local users=$1 u
   SERVER_STATE=$(ssh_server 'sudo bash -s' <<'REMOTE'
-for u in wg-quick@wg0 dnscrypt-proxy.socket dnscrypt-proxy dnscrypt-proxy-adblock.socket dnscrypt-proxy-adblock netfilter-persistent rsyslog cron; do
+for u in wg-quick@wg0 dnscrypt-proxy.socket dnscrypt-proxy dnscrypt-proxy-adblock.socket dnscrypt-proxy-adblock netfilter-persistent rsyslog cron algo-check-initrd; do
   echo "active $u $(systemctl is-active "$u")"
 done
 echo "failed_units $(systemctl --failed --no-legend | wc -l)"
@@ -235,7 +235,7 @@ echo "userdata_private_keys $(grep -c 'PRIVATE KEY' /var/lib/cloud/instance/user
 echo "apparmor_dnscrypt $(aa-status 2>/dev/null | sed -n '/in enforce mode/,/in complain mode/p' | grep -c dnscrypt-proxy)"
 REMOTE
 )
-  for u in wg-quick@wg0 dnscrypt-proxy.socket dnscrypt-proxy dnscrypt-proxy-adblock.socket dnscrypt-proxy-adblock netfilter-persistent rsyslog cron; do
+  for u in wg-quick@wg0 dnscrypt-proxy.socket dnscrypt-proxy dnscrypt-proxy-adblock.socket dnscrypt-proxy-adblock netfilter-persistent rsyslog cron algo-check-initrd; do
     check "service $u is active" service_active "$u"
   done
   check "no failed systemd units" state_is failed_units 0
