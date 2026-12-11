@@ -81,10 +81,6 @@ cleanup() {
 lock perf
 trap cleanup EXIT
 
-# Docker points resolv.conf at its own DNS, which needs NAT rules that the VPN's
-# firewall replaces; a real server resolves through systemd-resolved instead.
-fix_resolv() { docker exec "$SERVER" sh -c 'printf "nameserver 127.0.0.53\noptions edns0 trust-ad\n" > /etc/resolv.conf'; }
-
 # wait_for_boot : waits until systemd has finished starting the server
 wait_for_boot() {
   local state deadline=$((SECONDS + 180))
@@ -98,10 +94,11 @@ wait_for_boot() {
 
 boot_server() {
   docker rm -f "$SERVER" >/dev/null 2>&1
+  # A reboot ends the container's systemd with an error, so Docker starts it again
   docker run -d --name "$SERVER" --hostname algo-test --network "$NET" --ip "$SERVER_IP" --privileged \
-    --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -p "$SSH_PORT:$SSH_PORT" \
+    --restart on-failure --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -p "$SSH_PORT:$SSH_PORT" \
     -e "TEST_SSH_PUBLIC_KEY=$(cat "$SSH_KEY.pub")" -e "TEST_SSH_PORT=$SSH_PORT" "algo-test-server:$UBUNTU" >/dev/null
-  wait_for_boot && fix_resolv
+  wait_for_boot
 }
 
 log "Building images (Ubuntu $UBUNTU)"
@@ -164,7 +161,6 @@ check "... and so does the ad-blocking resolver" has_line '^[0-9.]+$' docker exe
 log "Restart the server (reboot survival)"
 docker restart "$SERVER" >/dev/null
 check "server finished booting after the restart" wait_for_boot
-fix_resolv
 check "server accepts SSH after the restart" wait_for_ssh 180
 server_checks 3
 tunnel_checks "$C1" "$C3" "$WG/alpha.conf"

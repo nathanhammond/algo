@@ -25,7 +25,8 @@ its measurements.
 
 - **Deploy:** a fresh server deploys without errors, and its SSH host key is saved before
   (DreamCompute, read from the console log; no private key is sent in user data) or on
-  (Docker) the first connection.
+  (Docker) the first connection. When its updates need a reboot, the deploy reboots and
+  waits for the server to come back; on DreamCompute, the server then runs its newest kernel.
 - **Server:** WireGuard, both dnscrypt-proxy resolvers, netfilter-persistent, rsyslog and cron
   are running with no failed units. The firewall uses the nftables backend, drops by default
   and accepts DNS to both resolvers only from `wg0`. The ad-blocking list is loaded and updated

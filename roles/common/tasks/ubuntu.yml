@@ -67,20 +67,14 @@
         quiet: true
       when: reboot_required.stat.exists
 
+    # Waits until the server is back with a new boot ID. A container shares its
+    # host's boot ID, so the time its init started (in ticks since the host booted)
+    # tells its restarts apart.
     - name: Reboot if updates need it
-      shell: sleep 2 && shutdown -r now "Ansible updates triggered"
-      async: 1
-      poll: 0
+      reboot:
+        msg: Rebooting to finish installing updates
+        boot_time_command: cat /proc/sys/kernel/random/boot_id; cut -d ' ' -f 22 /proc/1/stat
       when: reboot_required.stat.exists
-      changed_when: true
-      failed_when: false
-
-    - name: Wait until the server becomes ready...
-      wait_for_connection:
-        delay: 20
-        timeout: 320
-      when: reboot_required.stat.exists
-      become: false
 
 - name: Include unattended upgrades configuration
   import_tasks: unattended-upgrades.yml

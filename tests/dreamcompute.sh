@@ -88,6 +88,9 @@ KNOWN_HOSTS="$REPO/configs/$IP/known_hosts"
 if [ "$existed" = false ]; then
   check "host key was saved before the first connection" fails grep -q 'No SSH host key is saved' "$WORK/$TAG-1.log"
 fi
+# Updates that install a kernel make the deploy reboot into it
+newest_kernel=$(ssh_server 'ls /boot/vmlinuz-* | sort -V | tail -n 1' | sed 's|^/boot/vmlinuz-||')
+check "the server runs its newest kernel ($newest_kernel)" test "$(ssh_server uname -r)" = "${newest_kernel:-none}"
 
 log "From outside the tunnel"
 build_client_image && ensure_network
