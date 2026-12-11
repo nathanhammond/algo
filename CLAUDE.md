@@ -23,6 +23,7 @@ input.yml           # prompts, skipped when variables are set in config.cfg or w
 cloud.yml           # provisioning on localhost: cloud-pre (SSH key), cloud-openstack or local, cloud-post
 server.yml          # configures the vpn-host: common, dns, wireguard, privacy
 destroy.yml         # deletes endpoint_hostname's A record if it points here, then the server and security group
+flush-dns.yml       # ./algo flush-dns: restarts the resolvers on a server to empty their caches
 config.cfg          # everything users edit
 roles/
   cloud-openstack/  # security group, flavor/image/network lookup, server, cloud-init
@@ -338,6 +339,7 @@ Lessons learned - don't spend time on these unless absolutely necessary:
 source ./<project>-openrc.sh   # DreamCompute credentials
 ./algo                         # deploy, or re-run after editing users in config.cfg
 ./algo destroy                 # delete the server (prompts; -e confirm_destroy=true to skip)
+./algo flush-dns [name|ip]     # empty the server's DNS caches (restarts dnscrypt-proxy)
 ansible-playbook main.yml -vvv # debug
 ```
 

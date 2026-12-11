@@ -1,0 +1,112 @@
+---
+# ./algo flush-dns [server]: empties a server's DNS caches, so devices get fresh answers
+# at once instead of when the cached ones expire. The server is a DreamCompute server's
+# name (server_name in config.cfg by default) or the IPv4 address of a deployed server.
+- name: Find the server whose DNS caches to empty
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars_files:
+    - config.cfg
+  vars:
+    # Same name the server was created with (see input.yml)
+    algo_server_name: "{{ server_name | default('algo') | regex_replace('(?!\\.)(\\W|_)', '-') }}"
+
+  tasks:
+    - block:
+        - name: Look up the server on DreamCompute
+          when: server_name | default('') is not ansible.utils.ipv4_address
+          block:
+            - name: Verify the OpenStack credentials are loaded
+              assert:
+                that: lookup('env', 'OS_AUTH_URL') | length > 0
+                msg: >-
+                  OpenStack credentials are not set. Run: source ./<project>-openrc.sh
+                  (or give the server's IPv4 address instead of its name)
+
+            - name: Look up the server
+              openstack.cloud.server_info:
+                name: "{{ algo_server_name }}"
+              register: _flush_server
+
+            - name: Verify the server exists
+              assert:
+                that: _flush_server.servers | length == 1
+                msg: "No DreamCompute server is named {{ algo_server_name }}."
+
+        - name: Find the server's IPv4 address
+          set_fact:
+            _flush_ip: >-
+              {{ server_name if server_name | default('') is ansible.utils.ipv4_address else
+                 _flush_server.servers[0].addresses | dict2items | map(attribute='value') | flatten
+                 | selectattr('version', '==', 4) | map(attribute='addr') | first }}
+
+        - name: Look for the server's saved host key
+          stat:
+            path: "configs/{{ _flush_ip }}/known_hosts"
+          register: _flush_known_hosts
+
+        - name: Verify the server was deployed from here
+          assert:
+            that: _flush_known_hosts.stat.exists
+            msg: >-
+              There is no saved host key in configs/{{ _flush_ip }}/known_hosts, so the
+              server cannot be verified. Deploy it with ./algo first.
+
+        # The deploy's connection settings (playbooks/cloud-post.yml); -e overrides them
+        - name: Add the server to the inventory
+          add_host:
+            name: "{{ _flush_ip }}"
+            groups: vpn-host
+            ansible_ssh_user: "{{ ssh_user | default('algo') }}"
+            ansible_ssh_port: "{{ ssh_port }}"
+            ansible_ssh_private_key_file: "{{ playbook_dir }}/{{ SSH_keys.private }}"
+            ansible_python_interpreter: /usr/bin/python3
+            ansible_ssh_common_args: >-
+              -o UserKnownHostsFile={{ playbook_dir }}/configs/{{ _flush_ip }}/known_hosts
+              -o StrictHostKeyChecking=yes
+      rescue:
+        - include_tasks: playbooks/rescue.yml
+
+- name: Empty the server's DNS caches
+  hosts: vpn-host
+  gather_facts: false
+  become: true
+
+  tasks:
+    - block:
+        - name: Find the resolvers
+          service_facts:
+
+        # Their caches are only in memory. The sockets stay open, so queries that
+        # arrive during the restart wait for it instead of failing.
+        - name: Restart dnscrypt-proxy, which empties its cache
+          systemd:
+            name: "{{ item }}"
+            state: restarted
+          loop:
+            - dnscrypt-proxy
+            - dnscrypt-proxy-adblock
+          when: (item + '.service') in ansible_facts['services']
+
+        # Only the server's own lookups (apt, for one) go through systemd-resolved
+        - name: Empty systemd-resolved's cache
+          command: resolvectl flush-caches
+          changed_when: true
+
+        - name: Verify DNS answers again
+          command: resolvectl query --cache=no --legend=no example.com
+          register: _flush_query
+          until: _flush_query is succeeded
+          retries: 10
+          delay: 3
+          changed_when: false
+
+        - name: Report the result
+          debug:
+            msg: >-
+              The DNS caches on {{ inventory_hostname }} are empty. Devices may still
+              have the old answers cached themselves (on macOS: sudo dscacheutil
+              -flushcache; sudo killall -HUP mDNSResponder; browsers also keep their own).
+      rescue:
+        - include_tasks: playbooks/rescue.yml

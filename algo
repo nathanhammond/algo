@@ -13,6 +13,14 @@ case "${1:-}" in
     else
       uv run ansible-playbook switch-dns.yml "${@:2}"
     fi ;;
+  flush-dns)
+    # ./algo flush-dns [server-name or IPv4 address] [ansible options]; the name
+    # defaults to server_name in config.cfg
+    if [ -n "${2:-}" ] && [[ "$2" != -* ]]; then
+      uv run ansible-playbook flush-dns.yml -e "server_name=$2" "${@:3}"
+    else
+      uv run ansible-playbook flush-dns.yml "${@:2}"
+    fi ;;
   *)
     uv run ansible-playbook main.yml "${@}" ;;
 esac

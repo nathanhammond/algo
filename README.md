@@ -119,6 +119,18 @@ deploy reads through the OpenStack API before connecting; the private key never 
 server. For other servers the first run saves the key it is shown. If you rebuild a server at the same address,
 delete that file so the next run saves the new key.
 
+## Flush the DNS cache
+
+```bash
+./algo flush-dns                # the server named server_name (needs the OpenStack credentials)
+./algo flush-dns 203.0.113.10   # or any deployed server, by its IPv4 address
+```
+
+The server's resolvers keep answers only as long as their TTLs say, so a changed record reaches
+devices by itself. This empties their caches at once instead, by restarting both dnscrypt-proxy
+services (DNS keeps working while they restart) and flushing systemd-resolved's. Devices
+and browsers keep caches of their own.
+
 ## Destroy
 
 ```bash

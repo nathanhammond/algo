@@ -146,6 +146,21 @@ check "beta can no longer use the VPN" fails docker exec "$C2" ping -c2 -W3 1.1.
 client_up "$C3" "$WG/delta.conf"
 check "delta can use the VPN" handshake_done "$C3"
 
+log "Flush the DNS caches (./algo flush-dns)"
+# The user change restarted WireGuard, which alpha notices only after 15 s without replies
+check "alpha can use the VPN" handshake_done "$C1"
+resolver_pids() { ssh_server systemctl show -p MainPID --value dnscrypt-proxy dnscrypt-proxy-adblock | tr '\n' ' '; }
+pids_before=$(resolver_pids)
+(cd "$REPO" && ./algo flush-dns "$SERVER_IP" -e ansible_host=127.0.0.1 -e ssh_user=algo \
+  -e "ansible_ssh_port=$SSH_PORT" -e "ansible_ssh_private_key_file=$SSH_KEY") </dev/null >"$WORK/$TAG-flush.log" 2>&1
+check "flush-dns succeeded" grep -qE "^${SERVER_IP//./\\.} +:.* failed=0 " "$WORK/$TAG-flush.log"
+pids_after=$(resolver_pids)
+check "both dnscrypt-proxy services restarted" awk -v b="$pids_before" -v a="$pids_after" \
+  'BEGIN {n = split(b, x); split(a, y); exit !(n == 2 && x[1] != y[1] && x[2] != y[2] && y[1] > 0 && y[2] > 0)}'
+dns=$(conf_dns "$WG/alpha.conf")
+check "DNS answers after the flush" has_line '^[0-9.]+$' docker exec "$C1" dig +short +time=5 +tries=2 @"$dns" example.com
+check "... and so does the ad-blocking resolver" has_line '^[0-9.]+$' docker exec "$C1" dig +short +time=5 +tries=2 @10.10.10.11 example.com
+
 log "Restart the server (reboot survival)"
 docker restart "$SERVER" >/dev/null
 check "server finished booting after the restart" wait_for_boot
